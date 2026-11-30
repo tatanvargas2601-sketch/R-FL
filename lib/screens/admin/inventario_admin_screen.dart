@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/feedback/app_feedback.dart';
 import '../../models/inventario.dart';
 import '../../providers/catalog_provider.dart';
 import '../../services/inventario_service.dart';
@@ -51,7 +52,13 @@ class InventarioAdminScreen extends ConsumerWidget {
             TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
             FilledButton(
               onPressed: () async {
-                if (idPrenda == null || codigoCtrl.text.isEmpty) return;
+                if (idPrenda == null || codigoCtrl.text.trim().isEmpty) {
+                  showAppFeedback(
+                    message: 'Selecciona una prenda e ingresa el código interno.',
+                    type: AppFeedbackType.error,
+                  );
+                  return;
+                }
                 await ref.read(inventarioServiceProvider).create(
                       idPrenda: idPrenda!,
                       codigoInterno: codigoCtrl.text.trim(),

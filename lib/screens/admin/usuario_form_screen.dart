@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/feedback/app_feedback.dart';
 import '../../models/roles.dart';
 import '../../models/usuario.dart';
 import '../../providers/auth_provider.dart';
@@ -51,7 +52,13 @@ class _UsuarioFormScreenState extends ConsumerState<UsuarioFormScreen> {
       _idRol = clienteRole.idRol;
     }
 
-    if (_idRol == null) return;
+    if (_idRol == null) {
+      showAppFeedback(
+        message: 'Selecciona un rol para el usuario.',
+        type: AppFeedbackType.error,
+      );
+      return;
+    }
 
     setState(() => _loading = true);
     try {
@@ -78,7 +85,7 @@ class _UsuarioFormScreenState extends ConsumerState<UsuarioFormScreen> {
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+        showAppFeedback(message: 'Error: $e', type: AppFeedbackType.error);
       }
     } finally {
       if (mounted) setState(() => _loading = false);

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/feedback/app_feedback.dart';
 import '../../services/usuario_service.dart';
 
 
@@ -42,8 +43,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
         contrasena: _passCtrl.text,
       );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Cuenta creada, ya puedes iniciar sesión')),
+        showAppFeedback(
+          message: 'Cuenta creada, ya puedes iniciar sesión.',
+          type: AppFeedbackType.success,
         );
         context.go('/login');
       }

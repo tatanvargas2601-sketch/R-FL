@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/api/api_url_storage.dart';
+import '../../core/feedback/app_feedback.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -29,12 +30,29 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Future<void> _save() async {
     final url = _controller.text.trim();
-    if (url.isEmpty) return;
-    await ApiUrlStorage.saveUrl(url);
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('URL guardada. Reiniciando conexión...')),
+    if (url.isEmpty) {
+      showAppFeedback(
+        message: 'Ingresa la URL del backend.',
+        type: AppFeedbackType.error,
       );
+      return;
+    }
+
+    try {
+      await ApiUrlStorage.saveUrl(url);
+      if (mounted) {
+        showAppFeedback(
+          message: 'URL guardada. Reinicia la conexión para aplicar el cambio.',
+          type: AppFeedbackType.success,
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        showAppFeedback(
+          message: 'No se pudo guardar la URL: $error',
+          type: AppFeedbackType.error,
+        );
+      }
     }
   }
 

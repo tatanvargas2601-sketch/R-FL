@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/feedback/app_feedback.dart';
 import '../../models/lote.dart';
 import '../../models/prenda.dart';
 import '../../providers/catalog_provider.dart';
@@ -61,7 +62,13 @@ class LotesAdminScreen extends ConsumerWidget {
             TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
             FilledButton(
               onPressed: () async {
-                if (idPrenda == null || nombreCtrl.text.isEmpty) return;
+                if (idPrenda == null || nombreCtrl.text.trim().isEmpty) {
+                  showAppFeedback(
+                    message: 'Selecciona una prenda e ingresa el nombre del lote.',
+                    type: AppFeedbackType.error,
+                  );
+                  return;
+                }
                 final cantidad = int.tryParse(cantidadCtrl.text) ?? 0;
                 final service = ref.read(loteServiceProvider);
                 if (existing == null) {

@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import '../feedback/app_feedback.dart';
 import '../storage/token_storage.dart';
 import 'api_response.dart';
 import 'api_url_storage.dart';
@@ -13,6 +14,18 @@ class ApiClient {
 
   static final _dio = Dio();
   static final TokenStorage _tokenStorage = TokenStorage();
+  static const _formMethods = {'POST', 'PUT', 'PATCH', 'DELETE'};
+
+  static bool _isFormRequest(String method) =>
+      _formMethods.contains(method.toUpperCase());
+
+  static String _responseMessage(dynamic data, String fallback) {
+    if (data is Map && data['message'] != null) {
+      final message = data['message'].toString();
+      if (message.isNotEmpty) return message;
+    }
+    return fallback;
+  }
 
   static Future<void> init() async {
     final url = kIsWeb ? 'http://localhost:5000' : await ApiUrlStorage.getUrl();
@@ -32,10 +45,33 @@ class ApiClient {
           }
           handler.next(options);
         },
-        onResponse: (response, handler) => handler.next(response),
+        onResponse: (response, handler) {
+          if (_isFormRequest(response.requestOptions.method)) {
+            final failed = response.data is Map && response.data['status'] == 'error';
+            showAppFeedback(
+              message: _responseMessage(
+                response.data,
+                failed
+                    ? 'No se pudo completar la operación.'
+                    : 'Operación completada exitosamente.',
+              ),
+              type: failed ? AppFeedbackType.error : AppFeedbackType.success,
+            );
+          }
+          handler.next(response);
+        },
         onError: (error, handler) async {
           if (error.response?.statusCode == 401) {
             await _tokenStorage.clear();
+          }
+          if (_isFormRequest(error.requestOptions.method)) {
+            showAppFeedback(
+              message: _responseMessage(
+                error.response?.data,
+                error.message ?? 'No se pudo completar la operación.',
+              ),
+              type: AppFeedbackType.error,
+            );
           }
           handler.next(error);
         },

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../core/feedback/app_feedback.dart';
 import '../../models/prenda.dart';
 import '../../providers/catalog_provider.dart';
 
@@ -30,7 +31,14 @@ class _ProductoFormScreenState extends ConsumerState<ProductoFormScreen> {
   }
 
   Future<void> _guardar() async {
-    if (!_formKey.currentState!.validate() || _idCategoria == null) return;
+    if (!_formKey.currentState!.validate()) return;
+    if (_idCategoria == null) {
+      showAppFeedback(
+        message: 'Selecciona una categoría para la prenda.',
+        type: AppFeedbackType.error,
+      );
+      return;
+    }
     setState(() => _loading = true);
 
     final prenda = Prenda(
@@ -58,7 +66,7 @@ class _ProductoFormScreenState extends ConsumerState<ProductoFormScreen> {
 
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+      showAppFeedback(message: 'Error: $e', type: AppFeedbackType.error);
     } finally {
       if (mounted) setState(() => _loading = false);
     }

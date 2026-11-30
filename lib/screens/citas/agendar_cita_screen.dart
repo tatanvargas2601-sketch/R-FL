@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/feedback/app_feedback.dart';
 import '../../models/cita.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/cita_service.dart';
@@ -23,12 +24,29 @@ class _AgendarCitaScreenState extends ConsumerState<AgendarCitaScreen> {
 
   Future<void> _guardar() async {
     final auth = ref.read(authProvider);
-    if (_fecha == null || _hora == null || auth.usuario == null) return;
+    if (_fecha == null || _hora == null) {
+      showAppFeedback(
+        message: 'Selecciona la fecha y la hora de la cita.',
+        type: AppFeedbackType.error,
+      );
+      return;
+    }
+    if (auth.usuario == null) {
+      showAppFeedback(
+        message: 'Inicia sesión para agendar una cita.',
+        type: AppFeedbackType.error,
+      );
+      return;
+    }
 
     setState(() => _loading = true);
     try {
       final fechaCita = DateTime(
-        _fecha!.year, _fecha!.month, _fecha!.day, _hora!.hour, _hora!.minute,
+        _fecha!.year,
+        _fecha!.month,
+        _fecha!.day,
+        _hora!.hour,
+        _hora!.minute,
       );
       await CitaService().create(Cita(
         idCita: 0,
@@ -40,7 +58,7 @@ class _AgendarCitaScreenState extends ConsumerState<AgendarCitaScreen> {
       ));
       if (mounted) context.pop();
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+      showAppFeedback(message: 'Error: $e', type: AppFeedbackType.error);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -49,7 +67,9 @@ class _AgendarCitaScreenState extends ConsumerState<AgendarCitaScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Agendar cita'), actions: const [FavoritosAction()]),
+      appBar: AppBar(
+          title: const Text('Agendar cita'),
+          actions: const [FavoritosAction()]),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -60,7 +80,9 @@ class _AgendarCitaScreenState extends ConsumerState<AgendarCitaScreen> {
             ),
             const SizedBox(height: 16),
             ListTile(
-              title: Text(_fecha == null ? 'Selecciona fecha' : _fecha.toString().split(' ').first),
+              title: Text(_fecha == null
+                  ? 'Selecciona fecha'
+                  : _fecha.toString().split(' ').first),
               trailing: const Icon(Icons.calendar_today),
               onTap: () async {
                 final picked = await showDatePicker(
@@ -73,10 +95,12 @@ class _AgendarCitaScreenState extends ConsumerState<AgendarCitaScreen> {
               },
             ),
             ListTile(
-              title: Text(_hora == null ? 'Selecciona hora' : _hora!.format(context)),
+              title: Text(
+                  _hora == null ? 'Selecciona hora' : _hora!.format(context)),
               trailing: const Icon(Icons.access_time),
               onTap: () async {
-                final picked = await showTimePicker(context: context, initialTime: TimeOfDay.now());
+                final picked = await showTimePicker(
+                    context: context, initialTime: TimeOfDay.now());
                 if (picked != null) setState(() => _hora = picked);
               },
             ),
@@ -85,7 +109,9 @@ class _AgendarCitaScreenState extends ConsumerState<AgendarCitaScreen> {
               width: double.infinity,
               child: FilledButton(
                 onPressed: _loading ? null : _guardar,
-                child: _loading ? const CircularProgressIndicator() : const Text('Guardar'),
+                child: _loading
+                    ? const CircularProgressIndicator()
+                    : const Text('Guardar'),
               ),
             ),
           ],

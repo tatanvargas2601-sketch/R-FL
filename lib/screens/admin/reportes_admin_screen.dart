@@ -2,6 +2,7 @@ import 'package:file_saver/file_saver.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/feedback/app_feedback.dart';
 import '../../models/usuario.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/report_service.dart';
@@ -36,9 +37,11 @@ class _ReportesAdminScreenState extends ConsumerState<ReportesAdminScreen> {
 
   Future<void> _downloadReport() async {
     final year = int.tryParse(_yearController.text);
-    if (year == null || year < 1 || year > 9998) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Ingresa un año entre 1 y 9998.')),
+    final currentYear = DateTime.now().year;
+    if (year == null || year < currentYear - 1 || year > currentYear) {
+      showAppFeedback(
+        message: 'El año debe ser ${currentYear - 1} o $currentYear.',
+        type: AppFeedbackType.error,
       );
       return;
     }
@@ -58,19 +61,15 @@ class _ReportesAdminScreenState extends ConsumerState<ReportesAdminScreen> {
         dialogTitle: 'Guardar reporte trimestral',
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            savedPath == null
-                ? 'Descarga cancelada.'
-                : 'Reporte guardado: $filename.xlsx',
-          ),
-        ),
+      showAppFeedback(
+        message: savedPath == null ? 'Descarga cancelada.' : 'Reporte guardado: $filename.xlsx',
+        type: savedPath == null ? AppFeedbackType.info : AppFeedbackType.success,
       );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo descargar el reporte: $error')),
+      showAppFeedback(
+        message: 'No se pudo descargar el reporte: $error',
+        type: AppFeedbackType.error,
       );
     } finally {
       if (mounted) setState(() => _downloading = false);
@@ -107,7 +106,7 @@ class _ReportesAdminScreenState extends ConsumerState<ReportesAdminScreen> {
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(
                     labelText: 'Año',
-                    hintText: 'Por ejemplo, 2027',
+                    hintText: 'Año actual o anterior',
                   ),
                 ),
                 const SizedBox(height: 12),

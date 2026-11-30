@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/feedback/app_feedback.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/cart_provider.dart';
 import '../../services/reserva_service.dart';
@@ -21,17 +22,26 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     final cart = ref.read(cartProvider);
 
     if (!auth.isAuthenticated) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Inicia sesión para reservar')));
-      return;
-    }
-    if (_rango == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Primero elige la fecha de inicio y fin del alquiler')),
+      showAppFeedback(
+        message: 'Inicia sesión para reservar.',
+        type: AppFeedbackType.error,
       );
       return;
     }
-    if (cart.isEmpty) return;
+    if (_rango == null) {
+      showAppFeedback(
+        message: 'Primero elige la fecha de inicio y fin del alquiler.',
+        type: AppFeedbackType.error,
+      );
+      return;
+    }
+    if (cart.isEmpty) {
+      showAppFeedback(
+        message: 'Agrega prendas al carrito antes de confirmar.',
+        type: AppFeedbackType.error,
+      );
+      return;
+    }
 
     setState(() => _loading = true);
     try {
@@ -51,11 +61,16 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       );
       ref.read(cartProvider.notifier).clear();
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Reserva creada con éxito')));
+        showAppFeedback(
+          message: 'Reserva creada con éxito.',
+          type: AppFeedbackType.success,
+        );
       }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+      showAppFeedback(
+        message: 'Error: $e',
+        type: AppFeedbackType.error,
+      );
     } finally {
       if (mounted) setState(() => _loading = false);
     }

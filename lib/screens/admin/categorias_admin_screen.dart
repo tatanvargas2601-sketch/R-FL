@@ -1,22 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/feedback/app_feedback.dart';
 import '../../models/categoria.dart';
 import '../../providers/catalog_provider.dart';
-
-
 
 class CategoriasAdminScreen extends ConsumerWidget {
   const CategoriasAdminScreen({super.key});
 
-  Future<void> _showForm(BuildContext context, WidgetRef ref, {Categoria? existing}) async {
+  Future<void> _showForm(BuildContext context, WidgetRef ref,
+      {Categoria? existing}) async {
     final ctrl = TextEditingController(text: existing?.nombre ?? '');
     final result = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(existing == null ? 'Nueva categoría' : 'Editar categoría'),
-        content: TextField(controller: ctrl, decoration: const InputDecoration(labelText: 'Nombre')),
+        content: TextField(
+            controller: ctrl,
+            decoration: const InputDecoration(labelText: 'Nombre')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancelar')),
           FilledButton(
             onPressed: () => Navigator.pop(context, ctrl.text.trim()),
             child: const Text('Guardar'),
@@ -24,7 +28,14 @@ class CategoriasAdminScreen extends ConsumerWidget {
         ],
       ),
     );
-    if (result == null || result.isEmpty) return;
+    if (result == null) return;
+    if (result.isEmpty) {
+      showAppFeedback(
+        message: 'El nombre de la categoría es obligatorio.',
+        type: AppFeedbackType.error,
+      );
+      return;
+    }
 
     final service = ref.read(categoriaServiceProvider);
     if (existing == null) {
@@ -61,7 +72,9 @@ class CategoriasAdminScreen extends ConsumerWidget {
                   IconButton(
                     icon: const Icon(Icons.delete_outline),
                     onPressed: () async {
-                      await ref.read(categoriaServiceProvider).delete(c.idCategoria);
+                      await ref
+                          .read(categoriaServiceProvider)
+                          .delete(c.idCategoria);
                       ref.invalidate(categoriasProvider);
                     },
                   ),
