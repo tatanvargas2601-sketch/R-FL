@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../core/storage/token_storage.dart';
 import '../models/usuario.dart';
 import '../services/auth_service.dart';
@@ -43,8 +44,6 @@ class AuthNotifier extends StateNotifier<AuthState> {
   final _authService = AuthService();
   final _tokenStorage = TokenStorage();
 
-  
-  
   Future<void> _restoreSession() async {
     final token = await _tokenStorage.getToken();
     if (token == null) {
@@ -57,9 +56,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       state = const AuthState(isLoading: false, isAuthenticated: false);
       return;
     }
-    
-    
-    
+
     state = state.copyWith(
       isLoading: false,
       isAuthenticated: true,
@@ -70,7 +67,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
   Future<void> login(String correo, String contrasena) async {
     state = state.copyWith(isLoading: true, error: null);
     try {
-      final result = await _authService.login(correo: correo, contrasena: contrasena);
+      final result =
+          await _authService.login(correo: correo, contrasena: contrasena);
       await _tokenStorage.saveToken(result.token);
       state = AuthState(
         isLoading: false,
@@ -86,6 +84,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   Future<void> logout() async {
     await _tokenStorage.clear();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('quarterlyReportDownloadHistory');
     state = const AuthState(isLoading: false, isAuthenticated: false);
   }
 }

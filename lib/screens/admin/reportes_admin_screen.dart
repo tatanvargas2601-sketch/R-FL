@@ -1,6 +1,10 @@
+import 'dart:convert';
+
 import 'package:file_saver/file_saver.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/feedback/app_feedback.dart';
 import '../../models/usuario.dart';
@@ -16,10 +20,13 @@ class ReportesAdminScreen extends ConsumerStatefulWidget {
 }
 
 class _ReportesAdminScreenState extends ConsumerState<ReportesAdminScreen> {
+  static const _downloadHistoryKey = 'quarterlyReportDownloadHistory';
+
   final _reportService = ReportService();
   late final TextEditingController _yearController;
   late int _quarter;
   bool _downloading = false;
+  List<Map<String, dynamic>> _downloadHistory = [];
 
   @override
   void initState() {
@@ -27,12 +34,54 @@ class _ReportesAdminScreenState extends ConsumerState<ReportesAdminScreen> {
     final now = DateTime.now();
     _yearController = TextEditingController(text: '${now.year}');
     _quarter = ((now.month - 1) ~/ 3) + 1;
+    _loadDownloadHistory();
   }
 
   @override
   void dispose() {
     _yearController.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadDownloadHistory() async {
+    final prefs = await SharedPreferences.getInstance();
+    final encodedHistory = prefs.getString(_downloadHistoryKey);
+    if (encodedHistory == null) return;
+
+    try {
+      final decodedHistory = jsonDecode(encodedHistory);
+      if (!mounted || decodedHistory is! List) return;
+      setState(() {
+        _downloadHistory = decodedHistory
+            .whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .toList();
+      });
+    } catch (_) {
+      await prefs.remove(_downloadHistoryKey);
+    }
+  }
+
+  Future<void> _addHistoryEntry(Map<String, dynamic> entry) async {
+    final updatedHistory = [entry, ..._downloadHistory].take(50).toList();
+    setState(() => _downloadHistory = updatedHistory);
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_downloadHistoryKey, jsonEncode(updatedHistory));
+  }
+
+  Future<void> _clearDownloadHistory() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_downloadHistoryKey);
+    if (!mounted) return;
+    setState(() => _downloadHistory = []);
+  }
+
+  String _formatHistoryDate(String? value) {
+    if (value == null) return '';
+    final date = DateTime.tryParse(value);
+    if (date == null) return value;
+    return DateFormat('d MMM y, h:mm a', 'es').format(date.toLocal());
   }
 
   Future<void> _downloadReport() async {
@@ -61,12 +110,32 @@ class _ReportesAdminScreenState extends ConsumerState<ReportesAdminScreen> {
         dialogTitle: 'Guardar reporte trimestral',
       );
       if (!mounted) return;
+      await _addHistoryEntry({
+        'id': '${DateTime.now().millisecondsSinceEpoch}-$year-T$_quarter',
+        'year': year,
+        'quarter': _quarter,
+        'status': savedPath == null ? 'cancelled' : 'success',
+        'filename': '$filename.xlsx',
+        'message': savedPath == null ? 'Descarga cancelada.' : null,
+        'date': DateTime.now().toIso8601String(),
+      });
       showAppFeedback(
-        message: savedPath == null ? 'Descarga cancelada.' : 'Reporte guardado: $filename.xlsx',
-        type: savedPath == null ? AppFeedbackType.info : AppFeedbackType.success,
+        message: savedPath == null
+            ? 'Descarga cancelada.'
+            : 'Reporte guardado: $filename.xlsx',
+        type:
+            savedPath == null ? AppFeedbackType.info : AppFeedbackType.success,
       );
     } catch (error) {
       if (!mounted) return;
+      await _addHistoryEntry({
+        'id': '${DateTime.now().millisecondsSinceEpoch}-$year-T$_quarter',
+        'year': year,
+        'quarter': _quarter,
+        'status': 'error',
+        'message': 'No se pudo descargar el reporte: $error',
+        'date': DateTime.now().toIso8601String(),
+      });
       showAppFeedback(
         message: 'No se pudo descargar el reporte: $error',
         type: AppFeedbackType.error,
@@ -111,7 +180,7 @@ class _ReportesAdminScreenState extends ConsumerState<ReportesAdminScreen> {
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<int>(
-                  value: _quarter,
+                  initialValue: _quarter,
                   decoration: const InputDecoration(labelText: 'Trimestre'),
                   items: const [
                     DropdownMenuItem(value: 1, child: Text('T1 · Enero–marzo')),
@@ -124,8 +193,9 @@ class _ReportesAdminScreenState extends ConsumerState<ReportesAdminScreen> {
                   onChanged: _downloading
                       ? null
                       : (quarter) {
-                          if (quarter != null)
+                          if (quarter != null) {
                             setState(() => _quarter = quarter);
+                          }
                         },
                 ),
                 const SizedBox(height: 20),
@@ -151,6 +221,91 @@ class _ReportesAdminScreenState extends ConsumerState<ReportesAdminScreen> {
                   'Los registros anteriores usan las fechas disponibles en la base de datos.',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
+                const SizedBox(height: 24),
+                const Divider(),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Historial de descargas',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                    if (_downloadHistory.isNotEmpty)
+                      TextButton(
+                        onPressed: _clearDownloadHistory,
+                        child: const Text('Limpiar'),
+                      ),
+                  ],
+                ),
+                if (_downloadHistory.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 8),
+                    child: Text(
+                      'Aún no hay descargas o intentos registrados en esta sesión.',
+                    ),
+                  )
+                else
+                  ListView.separated(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: _downloadHistory.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    itemBuilder: (context, index) {
+                      final item = _downloadHistory[index];
+                      final status = item['status'] as String? ?? 'error';
+                      final statusLabel = switch (status) {
+                        'success' => 'Descargado',
+                        'cancelled' => 'Cancelado',
+                        _ => 'No descargado',
+                      };
+                      final statusColor = switch (status) {
+                        'success' => Colors.green,
+                        'cancelled' => Colors.grey,
+                        _ => Colors.red,
+                      };
+
+                      return Card(
+                        margin: EdgeInsets.zero,
+                        child: ListTile(
+                          title: Text('${item['year']} · T${item['quarter']}'),
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(_formatHistoryDate(item['date'] as String?)),
+                              if (status == 'success')
+                                Text(
+                                  item['filename'] as String? ?? '',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                )
+                              else
+                                Text(item['message'] as String? ?? ''),
+                            ],
+                          ),
+                          trailing: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: statusColor.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              statusLabel,
+                              style: TextStyle(
+                                color: statusColor,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
               ],
             ),
           ),
